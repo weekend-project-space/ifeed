@@ -65,6 +65,7 @@ public class DefaultHttpFetcher implements HttpFetcher {
     }
 
     private boolean isNonRetryable(IOException e) {
+        if (e instanceof SafeFeedNetwork.BlockedAddressException) return true;
         String msg = e.getMessage();
         return msg != null && msg.startsWith("HTTP 4");
     }

@@ -51,8 +51,9 @@ export async function request<T = unknown>(path: string, options: RequestOptions
     const isJsonPayload = json !== undefined;
     const payload = isJsonPayload ? json : body;
 
-    if (authToken && !skipAuth) {
-        finalHeaders.set('Authorization', `Bearer ${authToken}`);
+    const requestToken = skipAuth ? null : authToken;
+    if (requestToken) {
+        finalHeaders.set('Authorization', `Bearer ${requestToken}`);
     }
 
     if (isJsonPayload && !finalHeaders.has('Content-Type')) {
@@ -76,8 +77,8 @@ export async function request<T = unknown>(path: string, options: RequestOptions
             (isJsonResponse && data && typeof data === 'object' && 'message' in data)
                 ? String(data.message)
                 : `HTTP Error ${response.status}`;
-        if (response.status === 401) {
-            emitUnauthorized();
+        if (response.status === 401 && !skipAuth && requestToken === authToken) {
+            emitUnauthorized(requestToken);
         }
         const error = new Error(errorMessage) as HttpError;
         error.status = response.status;

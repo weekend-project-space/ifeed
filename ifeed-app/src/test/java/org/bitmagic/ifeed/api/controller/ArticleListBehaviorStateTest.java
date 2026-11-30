@@ -82,7 +82,7 @@ class ArticleListBehaviorStateTest {
         when(recommendations.recommend(any(RecRequest.class), eq(0), eq(20)))
                 .thenReturn(new PageImpl<>(List.of(recommendation)));
         personalState();
-        var row = articleController.rec(principal(), 0, 20).getBody().getContent().getFirst();
+        var row = articleController.rec(principal(), PageRequest.of(0, 20)).getBody().getContent().getFirst();
         assertTrue(row.collected());
         assertTrue(row.liked());
         assertSame(recommendation, row.article());

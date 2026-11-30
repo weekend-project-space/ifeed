@@ -50,6 +50,8 @@ export const useAuthStore = defineStore('auth', () => {
     const setToken = (newToken: string | null) => {
         if (token.value !== newToken) {
             queryClient.clear();
+            user.value = null;
+            initialized.value = false;
         }
         token.value = newToken;
         if (newToken) {
@@ -58,6 +60,15 @@ export const useAuthStore = defineStore('auth', () => {
             localStorage.removeItem(TOKEN_STORAGE_KEY);
         }
         setAuthToken(newToken);
+    };
+
+    const clearSession = (expectedToken: string | null = token.value) => {
+        if (token.value !== expectedToken) return false;
+        setToken(null);
+        queryClient.clear();
+        user.value = null;
+        initialized.value = true;
+        return true;
     };
 
     const login = async (credentials: Credentials) => {
@@ -96,13 +107,16 @@ export const useAuthStore = defineStore('auth', () => {
     };
 
     const fetchUser = async () => {
-        if (!token.value) {
+        const requestToken = token.value;
+        if (!requestToken) {
             user.value = null;
+            initialized.value = true;
             return null;
         }
 
         try {
             const profile = await getCurrentUser();
+            if (token.value !== requestToken) return null;
             if (user.value && user.value.userId !== profile.userId) {
                 queryClient.clear();
             }
@@ -110,23 +124,26 @@ export const useAuthStore = defineStore('auth', () => {
             initialized.value = true;
             return profile;
         } catch (err) {
-            setToken(null);
-            queryClient.clear();
-            user.value = null;
-            initialized.value = true;
+            if (token.value === requestToken) {
+                if ((err as { status?: number })?.status === 401) {
+                    clearSession(requestToken);
+                } else {
+                    // Keep the session through network/server failures; allow a later retry.
+                    initialized.value = false;
+                }
+            }
             throw err;
         }
     };
 
     const logout = async () => {
+        const requestToken = token.value;
         error.value = null;
         try {
             await logoutRequest();
         } catch {
         } finally {
-            setToken(null);
-            queryClient.clear();
-            user.value = null;
+            clearSession(requestToken);
         }
     };
 
@@ -170,6 +187,7 @@ export const useAuthStore = defineStore('auth', () => {
         fetchUser,
         logout,
         setToken,
+        clearSession,
         getLinuxDoAuthUrl,
         linuxDoLogin
     };

@@ -1,6 +1,5 @@
 import { createRouter, createWebHistory } from 'vue-router';
 import { onUnauthorized } from '@/api/auth-events';
-import { setAuthToken } from '@/api/client'
 import AuthPage from '../pages/AuthPage.vue';
 // import HomePage from '../pages/HomePage.vue';
 import SearchPage from '../pages/SearchPage.vue';
@@ -206,8 +205,9 @@ router.afterEach((to) => {
 })
 
 // ⭐ 只注册一次
-onUnauthorized(async () => {
-    setAuthToken(null);
+onUnauthorized(async (token) => {
+    const auth = useAuthStore();
+    if (!auth.clearSession(token)) return;
 
     if (router.currentRoute.value.path !== '/auth') {
         await router.replace({

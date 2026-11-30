@@ -48,7 +48,8 @@ public class FeedIngestionScheduler {
         long start = System.currentTimeMillis();
 
         var feedIds = ingestionService.getFeedIds(
-                feed -> LocalDateTime.now().getDayOfYear() % 3 == 0 || feed.getFailureCount() < 6
+                feed -> LocalDateTime.now().getDayOfYear() % 3 == 0
+                        || feed.getFailureCount() == null || feed.getFailureCount() < 6
         );
 
         if (feedIds.isEmpty()) {
@@ -75,12 +76,14 @@ public class FeedIngestionScheduler {
                 .toList();
 
         // 封装执行 + 超时控制
-        TaskUtils.executeWithTimeout(executor, tasks, feedIds.size() / properties.getThreadPoolSize(), TimeUnit.MINUTES, latch, success, failed);
+        long timeoutMinutes = batchTimeoutMinutes(feedIds.size(), properties.getThreadPoolSize());
+        var futures = TaskUtils.executeWithTimeout(executor, tasks, timeoutMinutes, TimeUnit.MINUTES, latch, success, failed);
 
         // 等待完成（稍长于超时，防止竞争）
         try {
-            latch.await(feedIds.size() / properties.getThreadPoolSize() + 1, TimeUnit.MINUTES);
+            latch.await(timeoutMinutes + 1, TimeUnit.MINUTES);
         } catch (InterruptedException e) {
+            futures.forEach(future -> future.cancel(true));
             log.warn("Feed ingestion interrupted", e);
             Thread.currentThread().interrupt();
         }
@@ -88,6 +91,13 @@ public class FeedIngestionScheduler {
         long duration = (System.currentTimeMillis() - start) / 1000;
         log.info("Feed refresh completed: {} success, {} failed, {}s",
                 fetchSuccess.get(), feedIds.size() - fetchSuccess.get(), duration);
+    }
+
+    static long batchTimeoutMinutes(int feedCount, int threadCount) {
+        if (feedCount < 0 || threadCount <= 0) {
+            throw new IllegalArgumentException("Invalid feed count or worker count");
+        }
+        return Math.max(1L, Math.ceilDiv((long) feedCount, threadCount));
     }
 
     /**

@@ -6,6 +6,7 @@ import org.bitmagic.ifeed.infrastructure.FreshnessCalculator;
 import org.bitmagic.ifeed.infrastructure.retrieval.impl.TextSearchRetrievalHandler;
 import org.bitmagic.ifeed.infrastructure.retrieval.impl.VectorRetrievalHandler;
 import org.bitmagic.ifeed.infrastructure.text.search.pg.PgTextSearchStore;
+import org.bitmagic.ifeed.infrastructure.feed.fetch.SafeFeedNetwork;
 import org.bitmagic.ifeed.infrastructure.vector.VectorStoreTurbo;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.model.ChatModel;
@@ -29,6 +30,8 @@ import java.util.concurrent.TimeUnit;
 
 import okhttp3.ConnectionPool;
 import okhttp3.OkHttpClient;
+import okhttp3.Dns;
+import java.net.Proxy;
 
 @SpringBootApplication
 @EnableScheduling
@@ -99,10 +102,15 @@ public class IFeedApplication {
 
     @Bean
     public OkHttpClient rssHttpClient(RssFetcherProperties properties) {
+        var network = new SafeFeedNetwork(Dns.SYSTEM, properties.getAllowedPrivateHosts());
         return new OkHttpClient.Builder()
+                .dns(network)
+                .addInterceptor(network)
+                .proxy(Proxy.NO_PROXY)
                 .connectTimeout(properties.getConnectTimeout())
                 .readTimeout(properties.getReadTimeout())
-                .followRedirects(true)
+                .followRedirects(false)
+                .followSslRedirects(false)
                 .connectionPool(new ConnectionPool(
                         properties.getThreadPoolSize(), 30, TimeUnit.SECONDS))
                 .build();

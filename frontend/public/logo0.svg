@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 150 150" fill="none">
+    <defs>
+        <!-- 背景底座主渐变 -->
+        <linearGradient id="bg-grad" x1="0" y1="150" x2="150" y2="0" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color="#2563EB" />
+            <stop offset="52%" stop-color="#4F46E5" />
+            <stop offset="100%" stop-color="#9333EA" />
+        </linearGradient>
+
+        <!-- 内部图标微光泽渐变 -->
+        <linearGradient id="glyph-grad" x1="75" y1="25" x2="75" y2="130" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color="#FFFFFF" />
+            <stop offset="100%" stop-color="#E0E7FF" />
+        </linearGradient>
+    </defs>
+
+    <!-- 方正超椭圆底座 -->
+    <rect width="150" height="150" rx="36" fill="url(#bg-grad)" />
+
+    <!-- 内部反白 Logo 图形（整体居中微缩） -->
+    <g transform="translate(8, 6) scale(0.9)">
+        <circle cx="52" cy="30" r="16" fill="url(#glyph-grad)" />
+        <path d="M 24 92
+         C 24 68, 36 55, 58 50
+         L 118 36
+         C 123.5 34.7, 128 38.8, 128 44.5
+         V 52
+         C 128 65, 119 74, 105 77.5
+         L 68 86.5
+         C 60 88.5, 56 94, 56 102
+         V 118
+         C 56 126.8, 48.8 134, 40 134
+         C 31.2 134, 24 126.8, 24 118
+         Z" fill="url(#glyph-grad)" />
+        <path d="M 68 101
+         L 106 92
+         C 110.5 91, 114 94.3, 114 99
+         V 104
+         C 114 114, 107.5 121, 97.5 123.5
+         L 74 129.5
+         C 70.5 130.4, 68 127.8, 68 124.2
+         Z" fill="url(#glyph-grad)" />
+    </g>
+</svg>

@@ -61,11 +61,10 @@ public class DiscoveryService {
     public Page<DiscoveryFeedResponse> browseFeeds(
             Integer userId,
             String category,
-            int page,
-            int size,
-            String sort) {
+            String sort,
+            Pageable pageable) {
         // Build pageable with sorting
-        Pageable pageable = buildPageable(page, size, sort);
+        pageable = buildPageable(pageable, sort);
 
         // Fetch feeds
         Page<Feed> feedPage;
@@ -152,9 +151,9 @@ public class DiscoveryService {
         return counts;
     }
 
-    private Pageable buildPageable(int page, int size, String sortBy) {
+    private Pageable buildPageable(Pageable pageable, String sortBy) {
         // Limit size
-        size = Math.min(size, 100);
+        int size = Math.min(pageable.getPageSize(), 100);
 
         Sort sort = switch (sortBy) {
             case "recent" -> Sort.by(Sort.Direction.DESC, "id");
@@ -164,7 +163,7 @@ public class DiscoveryService {
                     Sort.by(Sort.Direction.DESC, "featured");
         };
 
-        return PageRequest.of(page, size, sort);
+        return PageRequest.of(pageable.getPageNumber(), size, sort);
     }
 
     private Set<Integer> getSubscribedFeedIds(Integer userId) {

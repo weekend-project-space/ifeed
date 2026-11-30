@@ -19,6 +19,8 @@ public class RssFetcherProperties {
     private int maxItems = 500;
     private int maxRetries = 2;
     private List<String> rsshubList = new ArrayList<String>();
+    /** Exact hostnames/IPs explicitly trusted for private RSS instances; never suffix matches. */
+    private List<String> allowedPrivateHosts = new ArrayList<>();
     private Cache cache = new Cache();
 
     @Data

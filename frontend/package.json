@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "test": "node tests/security-regressions.test.mjs",
     "check:i18n": "node scripts/check-i18n.mjs",
     "dev": "vite",
     "build": "vite build",
@@ -12,6 +13,7 @@
   },
   "dependencies": {
     "@tanstack/vue-query": "^5.103.1",
+    "dompurify": "^3.5.0",
     "marked": "^16.4.1",
     "pinia": "^2.1.7",
     "vue": "^3.4.21",
@@ -26,6 +28,7 @@
     "autoprefixer": "^10.4.17",
     "eslint": "^8.57.0",
     "eslint-plugin-vue": "^9.26.0",
+    "jsdom": "^26.1.0",
     "postcss": "^8.4.35",
     "sass": "^1.93.2",
     "tailwindcss": "^4.3.3",

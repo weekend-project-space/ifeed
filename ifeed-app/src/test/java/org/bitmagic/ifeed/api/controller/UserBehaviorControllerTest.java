@@ -9,6 +9,7 @@ import org.bitmagic.ifeed.domain.model.User;
 import org.bitmagic.ifeed.domain.service.UserCollectionFolderService;
 import org.bitmagic.ifeed.domain.service.UserCollectionService;
 import org.bitmagic.ifeed.domain.service.UserLikeService;
+import org.bitmagic.ifeed.domain.service.UserHistoryService;
 import org.bitmagic.ifeed.exception.BehaviorRequestExceptionHandler;
 import org.bitmagic.ifeed.exception.GlobalExceptionHandler;
 import org.junit.jupiter.api.BeforeEach;
@@ -18,6 +19,8 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.core.MethodParameter;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.web.PageableHandlerMethodArgumentResolver;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.support.WebDataBinderFactory;
 import org.springframework.web.context.request.NativeWebRequest;
@@ -28,6 +31,8 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 import java.time.Instant;
 import java.util.UUID;
+import java.util.List;
+import java.util.Map;
 
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
@@ -43,6 +48,8 @@ class UserBehaviorControllerTest {
     private UserCollectionFolderService folders;
     @Mock
     private UserLikeService likes;
+    @Mock
+    private UserHistoryService history;
 
     private MockMvc mvc;
     private final UUID articleUid = UUID.randomUUID();
@@ -53,7 +60,8 @@ class UserBehaviorControllerTest {
         user.setId(7);
         var principal = new UserPrincipal(user);
         mvc = MockMvcBuilders.standaloneSetup(new UserCollectionController(collections),
-                        new UserCollectionFolderController(folders), new UserLikeController(likes))
+                        new UserCollectionFolderController(folders), new UserLikeController(likes),
+                        new UserHistoryController(history))
                 .setControllerAdvice(new BehaviorRequestExceptionHandler(), new GlobalExceptionHandler())
                 .setCustomArgumentResolvers(new HandlerMethodArgumentResolver() {
                     @Override
@@ -66,7 +74,7 @@ class UserBehaviorControllerTest {
                                                   NativeWebRequest request, WebDataBinderFactory binderFactory) {
                         return principal;
                     }
-                }).build();
+                }, new PageableHandlerMethodArgumentResolver()).build();
     }
 
     @Test
@@ -107,11 +115,16 @@ class UserBehaviorControllerTest {
 
     @Test
     void invalidPaginationIsRejectedBeforeCallingService() throws Exception {
-        mvc.perform(get("/api/user/likes").param("size", "0")).andExpect(status().isBadRequest());
-        mvc.perform(get("/api/user/collections").param("page", "-1")).andExpect(status().isBadRequest());
-        mvc.perform(get("/api/user/collection-folders").param("sort", "name,wrong"))
-                .andExpect(status().isBadRequest());
-        verifyNoInteractions(likes, collections, folders);
+        for (var parameter : List.of(Map.entry("page", "-1"), Map.entry("page", "invalid"),
+                Map.entry("page", "2147483648"), Map.entry("size", "0"), Map.entry("size", "101"),
+                Map.entry("size", "invalid"), Map.entry("size", ""), Map.entry("sort", "name,wrong"),
+                Map.entry("sort", "name,desc,extra"), Map.entry("sort", ",desc"))) {
+            for (String endpoint : List.of("likes", "collections", "collection-folders", "history")) {
+                mvc.perform(get("/api/user/" + endpoint).param(parameter.getKey(), parameter.getValue()))
+                        .andExpect(status().isBadRequest());
+            }
+        }
+        verifyNoInteractions(likes, collections, folders, history);
     }
 
     @Test
@@ -125,5 +138,39 @@ class UserBehaviorControllerTest {
         mvc.perform(get("/api/user/likes").param("page", "1").param("size", "5"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.number").value(1))
                 .andExpect(jsonPath("$.size").value(5));
+    }
+
+    @Test
+    void allBehaviorListsKeepTheirOriginalDefaultsAndSortFields() throws Exception {
+        when(likes.list(eq(7), any())).thenAnswer(invocation -> Page.empty(invocation.getArgument(1)));
+        when(collections.listCollections(eq(7), isNull(), any()))
+                .thenAnswer(invocation -> Page.empty(invocation.getArgument(2)));
+        when(folders.list(eq(7), any())).thenAnswer(invocation -> Page.empty(invocation.getArgument(1)));
+        when(history.listHistory(eq(7), any())).thenAnswer(invocation -> Page.empty(invocation.getArgument(1)));
+        for (String endpoint : List.of("likes", "collections", "collection-folders", "history")) {
+            mvc.perform(get("/api/user/" + endpoint)).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.number").value(0)).andExpect(jsonPath("$.size").value(20));
+        }
+        verify(likes).list(eq(7), argThat(page -> defaultPage(page, "likedAt")));
+        verify(collections).listCollections(eq(7), isNull(), argThat(page -> defaultPage(page, "collectedAt")));
+        verify(folders).list(eq(7), argThat(page -> defaultPage(page, "createdAt")));
+        verify(history).listHistory(eq(7), argThat(page -> defaultPage(page, "readAt")));
+    }
+
+    @Test
+    void folderListsKeepMultipleSortOrdersAndExplicitPagination() throws Exception {
+        when(folders.list(eq(7), any())).thenAnswer(invocation -> Page.empty(invocation.getArgument(1)));
+        mvc.perform(get("/api/user/collection-folders").param("page", "2").param("size", "5")
+                        .param("sort", "name", "createdAt,desc"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.number").value(2))
+                .andExpect(jsonPath("$.size").value(5));
+        verify(folders).list(eq(7), argThat(page -> page.getPageNumber() == 2 && page.getPageSize() == 5
+                && page.getSort().stream().count() == 2 && page.getSort().getOrderFor("name").isAscending()
+                && page.getSort().getOrderFor("createdAt").isDescending()));
+    }
+
+    private boolean defaultPage(Pageable page, String field) {
+        return page.getPageNumber() == 0 && page.getPageSize() == 20
+                && page.getSort().getOrderFor(field) != null && page.getSort().getOrderFor(field).isDescending();
     }
 }

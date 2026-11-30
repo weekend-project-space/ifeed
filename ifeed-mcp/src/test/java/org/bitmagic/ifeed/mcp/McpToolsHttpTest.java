@@ -153,7 +153,7 @@ class McpToolsHttpTest {
         var recommendation = new RecResponse(articleId, "Recommended", "Summary", UUID.randomUUID(),
                 "Feed", null, Instant.now().toString(), null, null, "global", 0.91, "For you");
         var resultPage = new PageImpl<>(List.of(new ArticleWithStateResponse<>(recommendation, false, true, null)), pageable, 11);
-        when(recommendations.recommendations(8, 2, 5)).thenReturn(resultPage);
+        when(recommendations.recommendations(8, pageable)).thenReturn(resultPage);
 
         var result = call("mcp-8", "get_recommendations", Map.of("page", 2, "size", 5));
         var page = result.at("/result/structuredContent");
@@ -163,16 +163,15 @@ class McpToolsHttpTest {
         assertThat(page.path("totalElements").asLong()).isEqualTo(11);
         assertThat(page.at("/content/0/id").asText()).isEqualTo(articleId.toString());
         assertThat(page.at("/content/0/liked").asBoolean()).isTrue();
-        verify(recommendations).recommendations(8, 2, 5);
+        verify(recommendations).recommendations(8, pageable);
 
-        when(recommendations.recommendations(7, 0, 10)).thenReturn(new PageImpl<>(List.of()));
+        when(recommendations.recommendations(7, PageRequest.of(0, 10))).thenReturn(new PageImpl<>(List.of()));
         assertThat(call("mcp-7", "get_recommendations", Map.of()).at("/result/isError").asBoolean()).isFalse();
-        verify(recommendations).recommendations(7, 0, 10);
+        verify(recommendations).recommendations(7, PageRequest.of(0, 10));
 
         assertFailed(call("mcp-7", "get_recommendations", Map.of("size", 51)));
         assertFailed(call("mcp-7", "get_recommendations", Map.of("page", -1)));
-        verify(recommendations, never()).recommendations(anyInt(), eq(0), eq(51));
-        verify(recommendations, never()).recommendations(anyInt(), eq(-1), anyInt());
+        verifyNoMoreInteractions(recommendations);
     }
 
     @Test

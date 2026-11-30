@@ -5,15 +5,16 @@ import org.bitmagic.ifeed.api.request.CollectionFolderRequest;
 import org.bitmagic.ifeed.api.response.CollectionFolderResponse;
 import org.bitmagic.ifeed.api.response.MessageResponse;
 import org.bitmagic.ifeed.api.util.IdentifierUtils;
-import org.bitmagic.ifeed.api.util.BehaviorPageables;
 import org.bitmagic.ifeed.security.UserPrincipal;
 import org.bitmagic.ifeed.domain.service.UserCollectionFolderService;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
-import org.springframework.util.MultiValueMap;
 
 @RestController
 @RequestMapping("/api/user/collection-folders")
@@ -42,7 +43,7 @@ public class UserCollectionFolderController {
 
     @GetMapping
     public Page<CollectionFolderResponse> list(@AuthenticationPrincipal UserPrincipal principal,
-                                              @RequestParam MultiValueMap<String, String> parameters) {
-        return service.list(principal.getId(), BehaviorPageables.parse(parameters, "createdAt"));
+                                              @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable) {
+        return service.list(principal.getId(), pageable);
     }
 }

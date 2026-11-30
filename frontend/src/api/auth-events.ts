@@ -1,5 +1,5 @@
 // auth-events.ts
-type UnauthorizedHandler = () => void;
+type UnauthorizedHandler = (token: string | null) => void;
 
 const handlers = new Set<UnauthorizedHandler>();
 
@@ -8,6 +8,6 @@ export const onUnauthorized = (handler: UnauthorizedHandler) => {
     return () => handlers.delete(handler);
 };
 
-export const emitUnauthorized = () => {
-    handlers.forEach(h => h());
+export const emitUnauthorized = (token: string | null) => {
+    handlers.forEach(h => h(token));
 };

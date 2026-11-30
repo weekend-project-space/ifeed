@@ -22,7 +22,7 @@ public final class TaskUtils {
      * <p>
      * 功能：
      * 1. 提交任务并收集 Future
-     * 2. 指定超时后：取消任务 + 清空队列 + 强制唤醒 latch
+     * 2. 指定超时后仅取消本批任务，并移除本批已取消的排队任务
      * 3. 自动清理超时监控线程
      *
      * @param executor 线程池
@@ -43,26 +43,11 @@ public final class TaskUtils {
             AtomicInteger success,
             AtomicInteger failed) {
 
-        List<Future<?>> futures = new ArrayList<>(tasks.size());
-
-        // 1. 提交所有任务
-        for (Runnable task : tasks) {
-            Future<?> future = executor.submit(() -> {
-                try {
-                    task.run();
-                    success.incrementAndGet();
-                } catch (Exception e) {
-                    failed.incrementAndGet();
-                    log.error("Task execution failed", e);
-                } finally {
-                    latch.countDown();
-                }
-                log.debug(" Processor success {}. failed:{}", success.get(), failed.get());
-            });
-            futures.add(future);
+        if (timeout <= 0) {
+            throw new IllegalArgumentException("Batch timeout must be positive");
         }
+        if (tasks.isEmpty()) return List.of();
 
-        // 2. 启动超时监控
         ScheduledExecutorService watcher = Executors.newSingleThreadScheduledExecutor(
                 r -> {
                     Thread t = new Thread(r, "timeout-watcher-" + System.nanoTime());
@@ -70,28 +55,46 @@ public final class TaskUtils {
                     return t;
                 }
         );
+        AtomicInteger remaining = new AtomicInteger(tasks.size());
+        List<FutureTask<Void>> futures = new ArrayList<>(tasks.size());
+        for (Runnable task : tasks) {
+            futures.add(new FutureTask<Void>(task, null) {
+                @Override
+                protected void done() {
+                    try {
+                        get();
+                        success.incrementAndGet();
+                    } catch (CancellationException e) {
+                        failed.incrementAndGet();
+                    } catch (ExecutionException e) {
+                        failed.incrementAndGet();
+                        log.error("Task execution failed", e.getCause());
+                    } catch (InterruptedException e) {
+                        failed.incrementAndGet();
+                        Thread.currentThread().interrupt();
+                    } finally {
+                        latch.countDown();
+                        if (remaining.decrementAndGet() == 0) watcher.shutdownNow();
+                    }
+                }
+            });
+        }
 
         watcher.schedule(() -> {
-            log.warn("Task batch TIMEOUT after {} {}. Cancelling and clearing queue...", timeout, unit);
-
-            // 取消所有任务
+            log.warn("Task batch TIMEOUT after {} {}. Cancelling batch tasks...", timeout, unit);
             futures.forEach(f -> f.cancel(true));
-
-            // 清空队列
-            BlockingQueue<Runnable> queue = ((ThreadPoolExecutor) executor).getQueue();
-            int cleared = queue.size();
-            queue.clear();
-            log.warn("Cleared {} pending tasks from queue", cleared);
-
-            // 强制唤醒 latch
-            while (latch.getCount() > 0) {
-                latch.countDown();
+            if (executor instanceof ThreadPoolExecutor pool) {
+                futures.forEach(pool::remove);
             }
-
-            // 关闭 watcher 自身
-            watcher.shutdownNow();
         }, timeout, unit);
 
-        return futures;
+        try {
+            futures.forEach(executor::execute);
+        } catch (RuntimeException e) {
+            futures.forEach(future -> future.cancel(true));
+            watcher.shutdownNow();
+            throw e;
+        }
+        return List.copyOf(futures);
     }
 }

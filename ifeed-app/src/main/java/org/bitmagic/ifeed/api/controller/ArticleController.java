@@ -41,9 +41,8 @@ public class ArticleController {
     @GetMapping("/recommendations")
     public ResponseEntity<Page<ArticleWithStateResponse<RecResponse>>> rec(
             @AuthenticationPrincipal UserPrincipal principal,
-            @RequestParam(defaultValue = "0") Integer page,
-            @RequestParam(required = false, defaultValue = "20") Integer size) {
-        return ResponseEntity.ok(recommendations.recommendations(userId(principal), page, size));
+            @PageableDefault(size = 20) Pageable pageable) {
+        return ResponseEntity.ok(recommendations.recommendations(userId(principal), pageable));
     }
 
     @GetMapping("/{articleId}/recommendations")

@@ -1,15 +1,65 @@
 package org.bitmagic.ifeed.infrastructure.ai;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.bitmagic.ifeed.infrastructure.ai.systemone.SystemOneModel;
+import org.bitmagic.ifeed.infrastructure.ai.systemone.SystemOneAnswer;
+import org.bitmagic.ifeed.infrastructure.ai.systemone.SystemOneRequest;
+import org.bitmagic.ifeed.infrastructure.ai.systemone.SystemOneResponse;
+import org.bitmagic.ifeed.infrastructure.ai.systemone.SystemOneUsage;
+import org.mockito.ArgumentCaptor;
 
 import java.util.List;
+import java.util.Map;
 
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
 
 class NSFWServiceTest {
 
     private final NSFWService service = new NSFWService(null);
+
+    @ParameterizedTest
+    @CsvSource({"0.0, false", "0.49, false", "0.5, true", "0.94, true", "1.0, true"})
+    void assessesActualTextWithSystemOne(double score, boolean expected) {
+        SystemOneModel model = mock(SystemOneModel.class);
+        when(model.call(any())).thenReturn(new SystemOneResponse("jev",
+                Map.of("nsfw", new SystemOneAnswer.Noul(score)), new SystemOneUsage(12, 0)));
+
+        assertEquals(expected, new NSFWService(model).isNSFW("  需要评估的文章标题  "));
+
+        var request = ArgumentCaptor.forClass(SystemOneRequest.class);
+        verify(model).call(request.capture());
+        assertEquals("需要评估的文章标题", request.getValue().state());
+        assertEquals(1, request.getValue().questions().size());
+        assertTrue(request.getValue().questions().get("nsfw").instructions().contains("NSFW"));
+    }
+
+    @Test
+    void blankInputDoesNotCallModelAndLongInputIsBounded() {
+        SystemOneModel model = mock(SystemOneModel.class);
+        NSFWService textService = new NSFWService(model);
+        assertFalse(textService.isNSFW((String) null));
+        assertFalse(textService.isNSFW("  "));
+        verifyNoInteractions(model);
+        when(model.call(any())).thenReturn(new SystemOneResponse("jev",
+                Map.of("nsfw", new SystemOneAnswer.Noul(0.1)), new SystemOneUsage(12, 0)));
+
+        assertFalse(textService.isNSFW("文".repeat(1000)));
+
+        var request = ArgumentCaptor.forClass(SystemOneRequest.class);
+        verify(model).call(request.capture());
+        assertEquals(500, request.getValue().state().length());
+    }
+
+    @Test
+    void modelFailurePropagatesInsteadOfTreatingContentAsSafe() {
+        SystemOneModel model = mock(SystemOneModel.class);
+        when(model.call(any())).thenThrow(new IllegalStateException("unavailable"));
+
+        assertThrows(IllegalStateException.class, () -> new NSFWService(model).isNSFW("文章标题"));
+    }
 
     @Test
     void recognizesConfiguredUrls() {

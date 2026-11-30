@@ -42,20 +42,15 @@ public class DiscoveryController {
     public ResponseEntity<Page<DiscoveryFeedResponse>> browseFeeds(
             @AuthenticationPrincipal UserPrincipal principal,
             @RequestParam(required = false) String category,
-            @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "20") int size,
+            @PageableDefault(size = 20) Pageable pageable,
             @RequestParam(defaultValue = "active") String sort) {
 
-        // Validate and limit size
-        size = Math.min(Math.max(size, 1), 100);
-        page = Math.max(page, 0);
         Integer userId = Objects.nonNull(principal) ? principal.getId() : null;
         var feeds = discoveryService.browseFeeds(
                 userId,
                 category,
-                page,
-                size,
-                sort);
+                sort,
+                pageable);
 
         return ResponseEntity.ok(feeds);
     }

@@ -5,13 +5,14 @@ import org.bitmagic.ifeed.api.response.LikeItemResponse;
 import org.bitmagic.ifeed.api.response.LikeStateResponse;
 import org.bitmagic.ifeed.api.response.MessageResponse;
 import org.bitmagic.ifeed.api.util.IdentifierUtils;
-import org.bitmagic.ifeed.api.util.BehaviorPageables;
 import org.bitmagic.ifeed.security.UserPrincipal;
 import org.bitmagic.ifeed.domain.service.UserLikeService;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
-import org.springframework.util.MultiValueMap;
 
 @RestController
 @RequestMapping("/api/user/likes")
@@ -33,7 +34,7 @@ public class UserLikeController {
 
     @GetMapping
     public Page<LikeItemResponse> list(@AuthenticationPrincipal UserPrincipal principal,
-                                      @RequestParam MultiValueMap<String, String> parameters) {
-        return service.list(principal.getId(), BehaviorPageables.parse(parameters, "likedAt"));
+                                      @PageableDefault(size = 20, sort = "likedAt", direction = Sort.Direction.DESC) Pageable pageable) {
+        return service.list(principal.getId(), pageable);
     }
 }

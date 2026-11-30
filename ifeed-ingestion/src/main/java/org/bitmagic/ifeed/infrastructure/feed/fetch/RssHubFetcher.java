@@ -62,6 +62,7 @@ public class RssHubFetcher implements HttpFetcher {
             return defaultHttpFetcher.fetch(feedUrl);
 
         } catch (IOException e) {
+            if (e instanceof SafeFeedNetwork.BlockedAddressException) throw e;
             log.warn("Failed to fetch from {} (fallback attempt {}/{}): {}",
                     feedUrl, fallbackAttempt + 1, MAX_RSS_HUB_FALLBACK_ATTEMPTS, e.getMessage());
 
