@@ -10,6 +10,7 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Primary;
+import org.springframework.util.Assert;
 
 /**
  * @author yangrd
@@ -27,7 +28,12 @@ public class ModelConfig {
     @Bean
     public EmbeddingModel embeddingModelMini(AiProviderProperties properties) {
         AiProviderProperties.ModelInfo embeddingMini = properties.getEmbeddingMini();
-        OpenAiEmbeddingOptions options = OpenAiEmbeddingOptions.builder().model(embeddingMini.getModel()).dimensions((int) embeddingMini.getOptions().getOrDefault("dimensions", 384)).build();
+        int dimensions = embeddingMini.getOptions().getDimensions();
+        Assert.isTrue(dimensions > 0, "app.ai.provider.embedding-mini.options.dimensions must be positive");
+        OpenAiEmbeddingOptions options = OpenAiEmbeddingOptions.builder()
+                .model(embeddingMini.getModel())
+                .dimensions(dimensions)
+                .build();
         return new OpenAiEmbeddingModel(new OpenAiApi(embeddingMini.getBaseUrl(), embeddingMini.getApiKey()), MetadataMode.NONE, options);
     }
 

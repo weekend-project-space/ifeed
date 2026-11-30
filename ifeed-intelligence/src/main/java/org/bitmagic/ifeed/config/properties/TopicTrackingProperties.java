@@ -41,13 +41,6 @@ public class TopicTrackingProperties {
     @DecimalMin(value = "0.0", inclusive = false)
     @DecimalMax("1.0")
     private double clusterSimilarityThreshold = 0.85;
-    private boolean jevEnabled = true;
-    @DecimalMin(value = "0.0")
-    @DecimalMax("1.0")
-    private double jevRelevanceThreshold = 0.5;
-    @Min(256)
-    @Max(10000)
-    private int jevTextMaxLength = 2000;
     @Min(1)
     @Max(3)
     private int maxCategories = 3;

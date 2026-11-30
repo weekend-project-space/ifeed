@@ -2,7 +2,11 @@
 
 网页和 MCP 使用 `Authorization: Bearer <token>`。网页登录、注册和 LinuxDo 登录返回的 `token` 是 12 小时有效的 HS256 JWT；原有前端请求头和响应字段保持兼容。网页退出会清除浏览器保存的 JWT，服务端不保存网页 token 黑名单，因此已复制的网页 token 会在到期前继续有效。
 
-生产部署必须为所有应用实例配置相同的 `APP_JWT_SECRET`，至少 32 个 UTF-8 字节。网页有效期可用 `APP_JWT_WEB_TTL` 配置，默认 `PT12H`。旧的不透明 session token 不再作为 API 凭证，部署后用户需要重新登录；旧 `user_sessions` 表暂时保留，后续确认回滚需求后再迁移删除。
+生产部署必须为所有应用实例配置相同的 `APP_JWT_SECRET`，至少 32 个 UTF-8 字节。网页有效期可用 `APP_JWT_WEB_TTL` 配置，默认 `PT12H`。旧的不透明 session token 不再作为 API 凭证，部署后用户需要重新登录。旧 Session 实体、Repository 和缓存逻辑已移除；数据库中的旧 `user_sessions` 表暂时保留，后续确认回滚需求后再迁移删除。
+
+从项目根目录启动时，后端自动加载该目录的 `.env`，可在其中配置上述变量；模板见 [`.env.example`](../.env.example)。
+仓库不再提供默认 JWT 密钥，首次部署需要填写 `APP_JWT_SECRET`。进程环境变量可覆盖文件中的值，
+其他工作目录可通过进程环境变量 `IFEED_ENV_FILE` 指定文件路径，详见[部署指南](../deployment.md)。
 
 未携带凭证时，允许匿名调用明确列出的公共 GET 查询接口，以及登录、注册、退出和 LinuxDo 授权入口。个人订阅、收藏、喜欢、凭证管理等业务接口要求 WEB 登录凭证；公共查询路径下的写操作也要求登录。请求中携带无效、过期或格式错误的 Bearer 凭证时返回 401，并提供 `WWW-Authenticate` 响应头，不降级为匿名请求。
 

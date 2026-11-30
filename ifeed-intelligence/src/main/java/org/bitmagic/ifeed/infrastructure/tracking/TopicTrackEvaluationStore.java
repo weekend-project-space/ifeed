@@ -16,7 +16,7 @@ public class TopicTrackEvaluationStore {
 
     private final NamedParameterJdbcTemplate jdbcTemplate;
 
-    /** 查询指定话题配置版本中已经处理过的文章，避免重复调用 Jev、向量和总结流程。 */
+    /** 查询指定话题配置版本中已经处理过的文章，避免重复调用向量和总结流程。 */
     public List<Long> evaluated(Long topicId, int version, Collection<Long> articleIds) {
         if (articleIds.isEmpty()) return List.of();
         return jdbcTemplate.queryForList("""

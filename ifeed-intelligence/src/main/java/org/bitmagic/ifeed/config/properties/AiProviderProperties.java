@@ -4,8 +4,6 @@ import lombok.Data;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.context.annotation.Configuration;
 
-import java.util.Map;
-
 @Data
 @Configuration
 @ConfigurationProperties(prefix = "app.ai.provider")
@@ -34,14 +32,17 @@ public class AiProviderProperties {
 
     private ModelInfo embeddingMini;
 
-    private ModelInfo reranker;
-
 
     @Data
-    public static class ModelInfo{
+    public static class ModelInfo {
         private String baseUrl;
         private String apiKey;
         private String model;
-        private Map<String,Object> options;
+        private EmbeddingOptions options = new EmbeddingOptions();
+    }
+
+    @Data
+    public static class EmbeddingOptions {
+        private int dimensions = 384;
     }
 }
