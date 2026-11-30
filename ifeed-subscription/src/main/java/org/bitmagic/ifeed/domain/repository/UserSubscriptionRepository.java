@@ -10,6 +10,7 @@ import org.springframework.data.repository.query.Param;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.Collection;
 
 public interface UserSubscriptionRepository
     extends JpaRepository<UserSubscription, Long>, JpaSpecificationExecutor<UserSubscription> {
@@ -18,6 +19,9 @@ public interface UserSubscriptionRepository
 
   Optional<UserSubscription> findByUserIdAndSourceTypeAndSourceId(Integer userId, SourceType sourceType,
       Integer sourceId);
+
+  List<UserSubscription> findByUserIdAndSourceTypeAndSourceIdIn(Integer userId, SourceType sourceType,
+      Collection<Integer> sourceIds);
 
   boolean existsByUserIdAndSourceTypeAndSourceIdAndActiveTrue(Integer userId, SourceType sourceType, Integer sourceId);
 

@@ -9,12 +9,12 @@ import org.bitmagic.ifeed.domain.repository.UserRepository;
 import org.bitmagic.ifeed.domain.spec.ArticleSpecs;
 import org.springframework.cache.CacheManager;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 import java.time.LocalDateTime;
 import java.util.List;
-import java.util.stream.Stream;
 
 @Slf4j
 @Component
@@ -63,16 +63,27 @@ public class EmbeddingScheduler {
     public void documentEmbedding() {
         log.info("begin init article embedding");
         try {
-            Stream.iterate(0, i -> i + 1).limit(10).forEach(i -> {
-                articleRepository.findAll(ArticleSpecs.noEmbeddingSpec(), PageRequest.of(i, 300)).stream().forEach(article -> {
+            Long lastId = null;
+            PageRequest batch = PageRequest.of(0, 300, Sort.by("id").ascending());
+            for (int i = 0; i < 10; i++) {
+                var articles = articleRepository.findAll(ArticleSpecs.noEmbeddingSpec(lastId), batch).getContent();
+                if (articles.isEmpty()) {
+                    break;
+                }
+                for (var article : articles) {
                     try {
                         articleEnhancedService.enhanced(article);
                         log.debug("init embedding :{}", article.getTitle());
                     } catch (RuntimeException e) {
                         log.warn("init article embedding", e);
                     }
-                });
-            });
+                }
+                // 即使单篇失败也推进游标，失败记录保留到下一轮重试。
+                lastId = articles.getLast().getId();
+                if (articles.size() < batch.getPageSize()) {
+                    break;
+                }
+            }
         } catch (RuntimeException e) {
             log.warn("article embedding", e);
         }

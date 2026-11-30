@@ -127,14 +127,30 @@ public class OpmlImportService {
                 .map(Feed::getId)
                 .collect(Collectors.toSet());
 
-        Set<Integer> subscribedFeedIds = userSubscriptionRepository.findAll(
-                        UserSubscriptionSpecs.userAndSourceTypeAndSourceIdsActive(user.getId(), SourceType.FEED,
-                                existingFeedIds))
-                .stream()
-                .map(UserSubscription::getSourceId)
-                .collect(Collectors.toSet());
+        Map<Integer, UserSubscription> existingSubscriptions = existingFeedIds.isEmpty() ? Map.of()
+                : userSubscriptionRepository.findByUserIdAndSourceTypeAndSourceIdIn(
+                        user.getId(), SourceType.FEED, existingFeedIds).stream()
+                .collect(Collectors.toMap(UserSubscription::getSourceId, subscription -> subscription));
 
-        // 4. 批量创建缺失的 Feed
+        // 4. 先按选中顺序分配额度，已订阅的源不占用新增额度。
+        long usedQuota = userSubscriptionRepository.countByUserAndSourceTypeAndActiveTrue(user, SourceType.FEED);
+        int remainingQuota = (int) Math.max(0, user.getCurrentPlan().getMaxSubscriptions() - usedQuota);
+        List<String> importUrls = new ArrayList<>();
+        Map<String, SkipReason> skipReasons = new HashMap<>();
+        for (String url : selectedUrls) {
+            Feed feed = feedMap.get(url);
+            UserSubscription existing = feed == null ? null : existingSubscriptions.get(feed.getId());
+            if (existing != null && existing.isActive()) {
+                skipReasons.put(url, SkipReason.ALREADY_SUBSCRIBED);
+            } else if (remainingQuota <= 0) {
+                skipReasons.put(url, SkipReason.QUOTA_EXCEEDED);
+            } else {
+                importUrls.add(url);
+                remainingQuota--;
+            }
+        }
+
+        // 5. 只为本次能订阅的 URL 创建缺失的 Feed。
         List<Feed> newFeeds = new ArrayList<>();
         Map<String, OpmlImportConfirmRequest.OpmlImportConfirmRequestItem> itemMap = request.feeds().stream()
                 .filter(item -> item != null && Boolean.TRUE.equals(item.selected()))
@@ -144,7 +160,7 @@ public class OpmlImportService {
                         (a, b) -> a // 去重
                 ));
 
-        for (String url : selectedUrls) {
+        for (String url : importUrls) {
             if (feedMap.containsKey(url))
                 continue;
 
@@ -167,48 +183,37 @@ public class OpmlImportService {
             feedRepository.saveAllAndFlush(newFeeds); // 刷新 ID
         }
 
-        // 5. 批量创建订阅（跳过已订阅）
+        // 6. 创建订阅或恢复原来的订阅记录。
         List<UserSubscription> newSubs = new ArrayList<>();
-        List<OpmlImportSkippedResponse> skipped = new ArrayList<>();
 
-        long usedQuota = userSubscriptionRepository.countByUserAndSourceTypeAndActiveTrue(user, SourceType.FEED);
-        int remainingQuota = (int) Math.max(0, user.getCurrentPlan().getMaxSubscriptions() - usedQuota);
-        int imported = 0;
-
-        for (String url : selectedUrls) {
+        for (String url : importUrls) {
             Feed feed = feedMap.get(url);
             if (feed.getId() == null) {
-                skipped.add(new OpmlImportSkippedResponse(url, SkipReason.FAILED.name()));
+                skipReasons.put(url, SkipReason.FAILED);
                 continue;
             }
 
-            if (subscribedFeedIds.contains(feed.getId())) {
-                skipped.add(new OpmlImportSkippedResponse(url, SkipReason.ALREADY_SUBSCRIBED.name()));
-                continue;
-            }
-
-            if (remainingQuota <= 0) {
-                skipped.add(new OpmlImportSkippedResponse(url, SkipReason.QUOTA_EXCEEDED.name()));
-                continue;
-            }
-
-            UserSubscription sub = UserSubscription.builder()
+            UserSubscription existing = existingSubscriptions.get(feed.getId());
+            UserSubscription sub = existing != null ? existing : UserSubscription.builder()
                     .user(user)
                     .sourceType(SourceType.FEED)
                     .sourceId(feed.getId())
                     .active(true)
                     .build();
+            sub.setActive(true);
 
             newSubs.add(sub);
-            imported++;
-            remainingQuota--;
         }
 
         if (!newSubs.isEmpty()) {
             userSubscriptionRepository.saveAll(newSubs);
         }
 
-        return new OpmlImportConfirmResponse(imported, skipped, "OPML import completed.");
+        List<OpmlImportSkippedResponse> skipped = selectedUrls.stream()
+                .filter(skipReasons::containsKey)
+                .map(url -> new OpmlImportSkippedResponse(url, skipReasons.get(url).name()))
+                .toList();
+        return new OpmlImportConfirmResponse(newSubs.size(), skipped, "OPML import completed.");
     }
 
     /* ====================== ROME-OPML 解析 ====================== */

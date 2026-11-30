@@ -12,6 +12,8 @@ public class ScoreMerger {
     // 评级对应的分数
     private static final Map<String, Double> GRADE_SCORES = new HashMap<>();
     static {
+        // 内容评估器的 S 级按最高分合并，最终仍使用现有评级。
+        GRADE_SCORES.put("S", 1.0);
         GRADE_SCORES.put("A", 1.0);
         GRADE_SCORES.put("B", 0.75);
         GRADE_SCORES.put("C", 0.5);

@@ -10,12 +10,12 @@ import org.springframework.data.jpa.domain.Specification;
 public interface ArticleSpecs {
 
     static Specification<Article> noEmbeddingSpec() {
-//        return Specifications.<Article>and()
-//                .predicate((root, query, criteriaBuilder) -> {
-//                    return criteriaBuilder.isNull(root.get("embedding"));
-//                }).build();
-        return ((root, query, criteriaBuilder) -> {
-            return criteriaBuilder.isFalse(root.get("embeddingGenerated"));
-        });
+        return (root, query, criteriaBuilder) -> criteriaBuilder.isFalse(root.get("embeddingGenerated"));
+    }
+
+    static Specification<Article> noEmbeddingSpec(Long afterId) {
+        return noEmbeddingSpec().and((root, query, criteriaBuilder) -> afterId == null
+                ? criteriaBuilder.conjunction()
+                : criteriaBuilder.greaterThan(root.get("id"), afterId));
     }
 }
